@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>フットワーク練習アプリ</title>
+<style>
+  :root {
+    --bg: #141816;
+    --surface: #1f2622;
+    --surface-2: #2a332e;
+    --border: #38443d;
+    --text: #f5f7f6;
+    --muted: #aab5ae;
+    --primary: #4CAF50;
+    --primary-dark: #388e3c;
+    --danger: #ef5350;
+    --blue: #0288d1;
+    --accent: #ffeb3b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background-color: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  body {
+    padding: 12px 12px max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100dvh;
+  }
+  .screen { display: none; width: 100%; max-width: 440px; }
+  .screen.active { display: block; }
+
+  .top-link-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .chip-link {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: auto;
+    margin: 0;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+  }
+  .sync-pill {
+    font-size: 0.75rem;
+    color: #b2f2bb;
+    background: rgba(76, 175, 80, 0.16);
+    border: 1px solid rgba(76, 175, 80, 0.35);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  h2 { text-align: center; color: #66bb6a; margin: 6px 0 12px; font-size: 1.35rem; }
+  h3 { margin: 0; }
+
+  /* フォーム・ボタン系 */
+  input[type="text"], input[type="number"], select, button {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+    font-size: 1rem;
+    border-radius: 10px;
+    border: none;
+    min-height: 46px;
+    font-family: inherit;
+  }
+  input[type="text"], input[type="number"], select {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  input::placeholder { color: #8c9a92; }
+  button { cursor: pointer; font-weight: 600; transition: transform 0.08s, opacity 0.15s; }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background-color: var(--primary); color: #fff; font-weight: 700; }
+  button.danger { background-color: var(--danger); color: #fff; font-weight: 700; }
+  button.secondary { background-color: #424d47; color: #fff; }
+  button.secondary.voice-on { background-color: var(--blue); color: #fff; }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+
+  /* 保存済みプレイヤーチップ */
+  .player-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+  .player-chip {
+    width: auto;
+    margin: 0;
+    padding: 8px 14px;
+    min-height: 38px;
+    font-size: 0.9rem;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .section-label { font-size: 0.85rem; color: var(--muted); margin: 8px 0 6px; }
+
+  /* ダッシュボード（履歴） */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .stats-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 8px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  .stats-box .label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .stats-box .value { font-size: 1.35rem; font-weight: 800; color: var(--accent); line-height: 1.15; }
+  .stats-box .value.green { color: #81c784; }
+  .stats-box .value.blue { color: #4fc3f7; }
+
+  .history-list {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 12px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .history-item {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 2px;
+    font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .history-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); font-size: 0.82rem; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .badge.synced { background: rgba(76,175,80,0.2); color: #a5d6a7; border: 1px solid rgba(76,175,80,0.4); }
+  .badge.pending { background: rgba(255,193,7,0.18); color: #ffe082; border: 1px solid rgba(255,193,7,0.4); }
+  .mini-btn {
+    width: auto;
+    min-height: 28px;
+    padding: 4px 8px;
+    margin: 0;
+    font-size: 0.75rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .mini-btn.del { color: #ff8a80; border-color: rgba(239,83,80,0.35); }
+
+  /* コート・カウンター */
+  .training-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  #counter-display {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #4fc3f7;
+  }
+  #timer-display {
+    font-size: 0.95rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+  }
+  .countdown-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 90;
+    justify-content: center;
+    align-items: center;
+    font-size: 5rem;
+    font-weight: 900;
+    color: var(--accent);
+  }
+  .countdown-overlay.active { display: flex; }
+
+  .court-wrapper {
+    background-color: #00695c;
+    padding: 6px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+  }
+  .court {
+    display: grid;
+    grid-template-columns: 1fr 0.56fr 1fr;
+    grid-template-rows: clamp(68px, 12.5dvh, 92px) clamp(68px, 12.5dvh, 92px) clamp(86px, 16dvh, 120px);
+    gap: 4px;
+    background-color: #fff;
+    border: 3px solid #fff;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .cell {
+    background-color: #1b5e20;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    font-weight: 800;
+    color: rgba(255,255,255,0.75);
+    transition: background-color 0.08s, transform 0.08s;
+  }
+  .cell span { font-size: 0.75rem; font-weight: 500; margin-top: 2px; }
+  .cell.active { background-color: #f44336; color: #fff; }
+  .cell.center-mark { background-color: #2e7d32; font-size: 0.85rem; color: #dcedc8; font-weight: 600; }
+
+  .flex-row { display: flex; gap: 8px; }
+  .flex-row > * { flex: 1; }
+  .option-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .option-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
+  .option-row input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--primary); }
+
+  /* 結果保存モーダル */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.active { display: flex; }
+  .modal-sheet {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+  }
+  .modal-summary {
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+  .score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .score-row input[type="number"] { width: 96px; margin: 0; text-align: center; font-size: 1.35rem; font-weight: 800; color: var(--accent); }
+  .score-row input[type="range"] { flex: 1; accent-color: var(--primary); height: 32px; }
+  .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .preset-btn {
+    flex: 1;
+    min-width: 46px;
+    min-height: 36px;
+    padding: 6px 4px;
+    margin: 0;
+    font-size: 0.85rem;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .preset-btn.selected { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .helper-note { font-size: 0.78rem; color: var(--muted); line-height: 1.45; margin: 4px 0 10px; }
+
+  /* トースト */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    background: #263238;
+    color: #fff;
+    border: 1px solid #4caf50;
+    border-radius: 999px;
+    padding: 10px 16px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 120;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+  <!-- 1. ログイン画面 -->
+  <div id="login-screen" class="screen active">
+    <div class="top-link-bar">
+      <button type="button" class="chip-link" id="backToBadmintonLogin" onclick="goToBadminton('input')">← バド記録へ</button>
+      <span class="sync-pill">バド記録と自動連携</span>
+    </div>
+    <h2>プレイヤー選択</h2>
+    <input type="text" id="username-input" placeholder="名前を入力してください" autocomplete="name" enterkeyhint="go">
+    <button type="button" class="primary" onclick="login()">マイページを開く</button>
+
+    <div id="saved-players-wrap" style="display:none; margin-top: 8px;">
+      <div class="section-label">保存済みのプレイヤー（タップで開く）</div>
+      <div class="player-chips" id="saved-players-chips"></div>
+    </div>
+    <p class="helper-note">※トレーニング終了時に達成率を保存すると、同じ端末の「バド記録」へ日付・達成率・回数・テンポが自動連携されます。</p>
+  </div>
+
+  <!-- 2. マイページ（ダッシュボード） -->
+  <div id="dashboard-screen" class="screen">
+    <div class="top-link-bar">
+      <button type="button" class="chip-link" id="backToBadmintonDash" onclick="goToBadminton('input')">← バド記録へ</button>
+      <span class="sync-pill" id="dash-sync-status">連携待機中</span>
+    </div>
+    <h2 id="welcome-msg"></h2>
+
+    <div class="stats-grid">
+      <div class="stats-box">
+        <div class="label">前回の達成率</div>
+        <div class="value" id="last-score">-- %</div>
+      </div>
+      <div class="stats-box">
+        <div class="label">平均達成率</div>
+        <div class="value green" id="avg-score">-- %</div>
+      </div>
+      <div class="stats-box">
+        <div class="label">累計回数</div>
+        <div class="value blue" id="total-reps">0 回</div>
+      </div>
+    </div>
+
+    <button type="button" class="primary" onclick="openTrainingScreen()">トレーニング開始 🏸</button>
+    <div class="flex-row">
+      <button type="button" class="secondary" onclick="goToBadminton('analytics')">達成率グラフを見る</button>
+      <button type="button" class="ghost" onclick="logout()">プレイヤー変更</button>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; margin-bottom:6px;">
+      <h3 style="font-size: 0.98rem;">過去の履歴</h3>
+      <button type="button" class="mini-btn" onclick="resyncAllPending()">未連携を再送信</button>
+    </div>
+    <div class="history-list" id="history-container"></div>
+  </div>
+
+  <!-- 3. トレーニング画面 -->
+  <div id="training-screen" class="screen">
+    <div class="training-header">
+      <div id="counter-display">0 回</div>
+      <div id="timer-display">00:00</div>
+    </div>
+
+    <div class="court-wrapper">
+      <div class="court">
+        <!-- 前衛 -->
+        <div class="cell" id="cell-1">1<span>前・左</span></div>
+        <div class="cell center-mark"></div>
+        <div class="cell" id="cell-4">4<span>前・右</span></div>
+        <!-- サイド -->
+        <div class="cell" id="cell-2">2<span>左</span></div>
+        <div class="cell center-mark">ホーム</div>
+        <div class="cell" id="cell-5">5<span>右</span></div>
+        <!-- 後衛 -->
+        <div class="cell" id="cell-3">3<span>奥・左</span></div>
+        <div class="cell center-mark"></div>
+        <div class="cell" id="cell-6">6<span>奥・右</span></div>
+      </div>
+    </div>
+
+    <div class="flex-row">
+      <select id="countSelect" aria-label="回数設定">
+        <option value="10">10回</option>
+        <option value="20" selected>20回</option>
+        <option value="30">30回</option>
+        <option value="50">50回</option>
+        <option value="0">無限</option>
+      </select>
+
+      <select id="speedSelect" aria-label="テンポ設定">
+        <option value="2500">2.50秒 (超ワイド)</option>
+        <option value="2250">2.25秒</option>
+        <option value="2000">2.00秒 (オールコート)</option>
+        <option value="1750">1.75秒</option>
+        <option value="1500">1.50秒 (ちょい広め)</option>
+        <option value="1250">1.25秒</option>
+        <option value="1000" selected>1.00秒 (普通)</option>
+        <option value="750">0.75秒 (速め)</option>
+        <option value="500">0.50秒 (鬼速)</option>
+      </select>
+    </div>
+
+    <div class="option-row">
+      <label><input type="checkbox" id="countdownToggle"> 開始前に3秒カウント</label>
+      <label><input type="checkbox" id="autoSyncToggle" checked> 自動連携</label>
+    </div>
+
+    <div class="flex-row">
+      <button type="button" class="primary" id="startBtn" onclick="startTraining()">スタート</button>
+      <button type="button" class="danger" id="stopBtn" onclick="stopTraining()" disabled>ストップ</button>
+    </div>
+    <div class="flex-row">
+      <button type="button" class="secondary voice-on" id="voiceToggleBtn" onclick="toggleVoice()">🔊 音声: ON</button>
+      <button type="button" class="secondary" onclick="backToDashboard()">戻る</button>
+    </div>
+  </div>
+
+  <!-- カウントダウンオーバーレイ -->
+  <div class="countdown-overlay" id="countdownOverlay">3</div>
+
+  <!-- 結果保存モーダル -->
+  <div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet">
+      <h3 id="modalTitle" style="color:#81c784; font-size:1.2rem; text-align:center;">お疲れ様でした！</h3>
+      <div class="modal-summary" id="modalSummary"></div>
+
+      <div id="infiniteNotice" class="helper-note" style="display:none; color:#ffe082;">
+        無限モードのため、達成率を入れるか「達成率なしで回数のみ保存」を選べます。
+      </div>
+
+      <label for="scoreInput" style="font-size:0.88rem; color:var(--muted);">今回の達成率（0〜100%）</label>
+      <div class="score-row">
+        <input type="range" id="scoreRange" min="0" max="100" step="1" value="80">
+        <input type="number" id="scoreInput" min="0" max="100" step="1" inputmode="numeric" value="80">
+      </div>
+      <div class="preset-row" id="scorePresets">
+        <button type="button" class="preset-btn" data-val="100">100%</button>
+        <button type="button" class="preset-btn" data-val="90">90%</button>
+        <button type="button" class="preset-btn selected" data-val="80">80%</button>
+        <button type="button" class="preset-btn" data-val="70">70%</button>
+        <button type="button" class="preset-btn" data-val="60">60%</button>
+        <button type="button" class="preset-btn" data-val="50">50%</button>
+      </div>
+
+      <div class="option-row" style="margin-bottom:12px;">
+        <label><input type="checkbox" id="modalSyncToggle" checked> バド記録へ自動連携する</label>
+      </div>
+
+      <button type="button" class="primary" onclick="confirmSaveResult(false)">記録して保存</button>
+      <button type="button" class="secondary" id="saveWithoutScoreBtn" style="display:none;" onclick="confirmSaveResult(true)">達成率なしで回数のみ保存</button>
+      <button type="button" class="ghost" onclick="closeResultModal(true)">保存せず閉じる</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  // ====== 共通定数（バド記録と共有） ======
+  const FW_SYNC_KEY = 'badminton_footwork_sync_v1';
+  const FW_LAST_USER_KEY = 'fw_last_user';
+  const FW_AUTO_SYNC_KEY = 'fw_auto_sync_pref';
+  const FW_COUNTDOWN_KEY = 'fw_countdown_pref';
+  const FW_VOICE_KEY = 'fw_voice_pref';
+  const BADMINTON_BASE_URL = 'https://yuta607.github.io/badminton/';
+  const PRODUCTION_ORIGIN = 'https://yuta607.github.io';
+
+  const isEmbedded = (() => {
+    try { return window.parent && window.parent !== window; } catch { return false; }
+  })();
+
+  let currentUser = '';
+  let intervalId = null;
+  let elapsedTimerId = null;
+  let countdownTimerId = null;
+  let finishTimeoutId = null;
+  let currentCell = null;
+  let count = 0;
+  let targetCount = 0;
+  let startTimeMs = 0;
+  let pendingSession = null;
+  let voiceEnabled = true;
+  let jaVoice = null;
+  let wakeLock = null;
+  let toastTimer = null;
+
+  const numberWords = {
+    1: 'いち',
+    2: 'に',
+    3: 'さん',
+    4: 'よん',
+    5: 'ご',
+    6: 'ろく'
+  };
+
+  // ====== ユーティリティ ======
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getLocalDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getLocalTimeStr(d = new Date()) {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function formatDisplayDate(d = new Date()) {
+    return `${d.getMonth() + 1}/${d.getDate()} ${getLocalTimeStr(d)}`;
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function getTargetOrigin() {
+    if (window.location.origin && window.location.origin.startsWith('http')) {
+      return window.location.origin;
+    }
+    return PRODUCTION_ORIGIN;
+  }
+
+  function loadSyncList() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(FW_SYNC_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSyncList(list) {
+    localStorage.setItem(FW_SYNC_KEY, JSON.stringify(list.slice(-300)));
+  }
+
+  // ====== バド記録への移動・通知 ======
+  function goToBadminton(tab = 'input') {
+    if (isEmbedded) {
+      window.parent.postMessage({ type: 'SWITCH_BADMINTON_TAB', tab }, getTargetOrigin());
+    } else {
+      window.location.href = `${BADMINTON_BASE_URL}#${tab}`;
+    }
+  }
+
+  // ====== 音声 ======
+  function loadJaVoice() {
+    if (!('speechSynthesis' in window)) return;
+    const voices = window.speechSynthesis.getVoices();
+    jaVoice = voices.find(v => v.lang === 'ja-JP') || voices.find(v => v.lang.startsWith('ja')) || null;
+  }
+
+  if ('speechSynthesis' in window) {
+    loadJaVoice();
+    window.speechSynthesis.onvoiceschanged = loadJaVoice;
+  }
+
+  function cancelVoice() {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function speakText(text, rate = 1.2) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+    const uttr = new SpeechSynthesisUtterance(text);
+    uttr.lang = 'ja-JP';
+    if (jaVoice) uttr.voice = jaVoice;
+    uttr.rate = rate;
+    uttr.pitch = 1.0;
+    uttr.volume = 1.0;
+    window.speechSynthesis.speak(uttr);
+  }
+
+  function speakNumber(num) {
+    const speed = parseInt(document.getElementById('speedSelect').value, 10);
+    let rate = 1.2;
+    if (speed <= 500) rate = 2.0;
+    else if (speed <= 750) rate = 1.7;
+    else if (speed <= 1000) rate = 1.4;
+    speakText(numberWords[num] || String(num), rate);
+  }
+
+  function updateVoiceButton() {
+    const btn = document.getElementById('voiceToggleBtn');
+    btn.innerText = voiceEnabled ? '🔊 音声: ON' : '🔇 音声: OFF';
+    btn.className = voiceEnabled ? 'secondary voice-on' : 'secondary';
+  }
+
+  function toggleVoice() {
+    voiceEnabled = !voiceEnabled;
+    localStorage.setItem(FW_VOICE_KEY, voiceEnabled ? '1' : '0');
+    updateVoiceButton();
+    if (!voiceEnabled) cancelVoice();
+  }
+
+  // ====== Wake Lock（画面消灯防止） ======
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch { /* 非対応・拒否時は無視 */ }
+  }
+
+  async function releaseWakeLock() {
+    try {
+      if (wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch { wakeLock = null; }
+  }
+
+  // ====== 画面遷移 ======
+  function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function stopAllTimers() {
+    if (intervalId) { clearInterval(intervalId); intervalId = null; }
+    if (elapsedTimerId) { clearInterval(elapsedTimerId); elapsedTimerId = null; }
+    if (countdownTimerId) { clearInterval(countdownTimerId); countdownTimerId = null; }
+    if (finishTimeoutId) { clearTimeout(finishTimeoutId); finishTimeoutId = null; }
+    document.getElementById('countdownOverlay').classList.remove('active');
+    cancelVoice();
+    releaseWakeLock();
+    document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+    currentCell = null;
+    updateTrainingButtons(false);
+  }
+
+  function updateTrainingButtons(running) {
+    document.getElementById('startBtn').disabled = running;
+    document.getElementById('stopBtn').disabled = !running;
+    document.getElementById('countSelect').disabled = running;
+    document.getElementById('speedSelect').disabled = running;
+  }
+
+  function openTrainingScreen() {
+    count = 0;
+    targetCount = parseInt(document.getElementById('countSelect').value, 10);
+    updateCounterDisplay();
+    document.getElementById('timer-display').textContent = '00:00';
+    updateTrainingButtons(false);
+    showScreen('training-screen');
+  }
+
+  function backToDashboard() {
+    stopAllTimers();
+    loadDashboard();
+    showScreen('dashboard-screen');
+  }
+
+  // ====== プレイヤー管理 ======
+  function listSavedPlayers() {
+    const names = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('fw_data_')) {
+        const name = k.slice('fw_data_'.length);
+        if (name) names.push(name);
+      }
+    }
+    return names.sort((a, b) => a.localeCompare(b, 'ja'));
+  }
+
+  function renderSavedPlayers() {
+    const players = listSavedPlayers();
+    const wrap = document.getElementById('saved-players-wrap');
+    const chips = document.getElementById('saved-players-chips');
+    if (players.length === 0) {
+      wrap.style.display = 'none';
+      chips.innerHTML = '';
+      return;
+    }
+    wrap.style.display = 'block';
+    chips.innerHTML = players.map(name =>
+      `<button type="button" class="player-chip" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`
+    ).join('');
+    chips.querySelectorAll('.player-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('username-input').value = btn.dataset.name;
+        login(btn.dataset.name);
+      });
+    });
+  }
+
+  function login(forcedName) {
+    const name = (forcedName ?? document.getElementById('username-input').value).trim();
+    if (!name) {
+      showToast('名前を入力してください');
+      return;
+    }
+    currentUser = name;
+    localStorage.setItem(FW_LAST_USER_KEY, name);
+    document.getElementById('welcome-msg').innerText = `${currentUser} の記録`;
+    loadDashboard();
+    showScreen('dashboard-screen');
+  }
+
+  function logout() {
+    stopAllTimers();
+    currentUser = '';
+    localStorage.removeItem(FW_LAST_USER_KEY);
+    document.getElementById('username-input').value = '';
+    renderSavedPlayers();
+    showScreen('login-screen');
+  }
+
+  // ====== 履歴・連携 ======
+  function getHistory() {
+    if (!currentUser) return [];
+    try {
+      const data = localStorage.getItem('fw_data_' + currentUser);
+      const arr = data ? JSON.parse(data) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistoryArray(arr) {
+    if (!currentUser) return;
+    localStorage.setItem('fw_data_' + currentUser, JSON.stringify(arr));
+  }
+
+  function pushSyncEntry(entry) {
+    const list = loadSyncList();
+    if (!list.some(item => item.id === entry.id)) {
+      list.push(entry);
+      saveSyncList(list);
+    }
+    if (isEmbedded) {
+      window.parent.postMessage({ type: 'FOOTWORK_COMPLETED', entry }, getTargetOrigin());
+    }
+  }
+
+  function resyncAllPending() {
+    const history = getHistory();
+    const syncList = loadSyncList();
+    const syncById = new Map(syncList.map(i => [i.id, i]));
+    let sent = 0;
+
+    history.forEach(item => {
+      if (!item.syncId) return;
+      const existing = syncById.get(item.syncId);
+      if (existing) {
+        if (!existing.imported && isEmbedded) {
+          window.parent.postMessage({ type: 'FOOTWORK_COMPLETED', entry: existing }, getTargetOrigin());
+          sent++;
+        }
+      } else {
+        const recreated = {
+          id: item.syncId,
+          date: item.isoDate || getLocalDateStr(),
+          time: item.timeStr || getLocalTimeStr(),
+          player: currentUser,
+          achievement: (item.score === null || item.score === undefined || item.score === '') ? null : Number(item.score),
+          playedCount: Number(item.playedCount || 0),
+          targetCount: String(item.targetStr ?? '0'),
+          intervalMs: Number(item.intervalMs || 1000),
+          intervalSec: ((Number(item.intervalMs || 1000)) / 1000).toFixed(2),
+          speedLabel: item.speedLabel || `${((Number(item.intervalMs || 1000)) / 1000).toFixed(2)}秒`,
+          elapsedSec: Number(item.elapsedSec || 0),
+          imported: false,
+          createdAt: item.createdAt || new Date().toISOString()
+        };
+        pushSyncEntry(recreated);
+        sent++;
+      }
+    });
+
+    if (sent > 0) {
+      showToast(`${sent}件の未連携データを再送信しました`);
+    } else {
+      const pending = syncList.filter(i => !i.imported && i.player === currentUser).length;
+      showToast(pending > 0 ? `未連携が${pending}件あります（バド記録で取り込めます）` : 'すべて連携済みです');
+    }
+    loadDashboard();
+  }
+
+  function deleteHistoryItem(idx) {
+    const history = getHistory();
+    const target = history[idx];
+    if (!target) return;
+    if (!confirm(`「${target.date}」の履歴を削除しますか？\n（すでにバド記録に取り込み済みのデータはバド記録側で削除してください）`)) return;
+    history.splice(idx, 1);
+    saveHistoryArray(history);
+    if (target.syncId) {
+      const filtered = loadSyncList().filter(i => i.id !== target.syncId || i.imported);
+      saveSyncList(filtered);
+    }
+    loadDashboard();
+    showToast('履歴を削除しました');
+  }
+
+  function loadDashboard() {
+    const history = getHistory();
+    const syncList = loadSyncList();
+    const syncMap = new Map(syncList.map(i => [i.id, i]));
+    const container = document.getElementById('history-container');
+
+    const numericScores = history
+      .map(i => (i.score === null || i.score === undefined || i.score === '') ? NaN : Number(i.score))
+      .filter(n => !Number.isNaN(n));
+    const totalReps = history.reduce((sum, i) => sum + (Number(i.playedCount) || 0), 0);
+    const pendingCount = syncList.filter(i => !i.imported && i.player === currentUser).length;
+
+    const dashStatus = document.getElementById('dash-sync-status');
+    dashStatus.textContent = pendingCount > 0 ? `未連携 ${pendingCount}件` : 'バド記録と連携済';
+
+    document.getElementById('last-score').innerText =
+      history.length > 0 && history[0].score !== null && history[0].score !== undefined && history[0].score !== ''
+        ? `${history[0].score} %` : '-- %';
+    document.getElementById('avg-score').innerText =
+      numericScores.length > 0
+        ? `${Math.round(numericScores.reduce((a, b) => a + b, 0) / numericScores.length)} %` : '-- %';
+    document.getElementById('total-reps').innerText = `${totalReps} 回`;
+
+    if (history.length === 0) {
+      container.innerHTML = '<p style="font-size:0.9rem; color:#aaa; text-align:center; padding:12px 0;">まだ記録がありません</p>';
+      return;
+    }
+
+    container.innerHTML = history.map((item, idx) => {
+      const targetText = String(item.targetStr) === '0' ? '無限' : `${item.targetStr}回設定`;
+      const hasScore = item.score !== null && item.score !== undefined && item.score !== '';
+      const scoreText = hasScore
+        ? `<strong style="color:#81c784; font-size:1.05rem;">${escapeHtml(item.score)}%</strong>`
+        : `<span style="color:#aaa;">回数のみ</span>`;
+      const speedText = item.speedLabel ? ` ｜ ${escapeHtml(item.speedLabel)}` : '';
+      const syncInfo = item.syncId ? syncMap.get(item.syncId) : null;
+      const badgeHtml = item.syncId
+        ? (syncInfo && syncInfo.imported
+            ? '<span class="badge synced">連携済</span>'
+            : '<span class="badge pending">未連携</span>')
+        : '';
+
+      return `
+        <div class="history-item">
+          <div class="history-top">
+            <div>📅 ${escapeHtml(item.date)} ｜ 達成率: ${scoreText}</div>
+            ${badgeHtml}
+          </div>
+          <div class="history-meta">
+            <span>🏃 ${escapeHtml(item.playedCount)}回 (${escapeHtml(targetText)})${speedText}</span>
+            <button type="button" class="mini-btn del" onclick="deleteHistoryItem(${idx})">削除</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ====== トレーニング進行 ======
+  function updateCounterDisplay() {
+    const display = document.getElementById('counter-display');
+    display.innerText = targetCount === 0 ? `${count} 回` : `${count} / ${targetCount} 回`;
+  }
+
+  function highlightRandom() {
+    count++;
+    updateCounterDisplay();
+
+    document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+    let random;
+    do { random = Math.floor(Math.random() * 6) + 1; } while (random === currentCell);
+    currentCell = random;
+    document.getElementById('cell-' + random).classList.add('active');
+
+    speakNumber(random);
+
+    if (targetCount > 0 && count >= targetCount) {
+      clearInterval(intervalId);
+      intervalId = null;
+      if (elapsedTimerId) { clearInterval(elapsedTimerId); elapsedTimerId = null; }
+      finishTimeoutId = setTimeout(() => {
+        finishTimeoutId = null;
+        cancelVoice();
+        releaseWakeLock();
+        document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+        currentCell = null;
+        updateTrainingButtons(false);
+        openResultModal();
+      }, 650);
+    }
+  }
+
+  function beginLoop() {
+    const speed = parseInt(document.getElementById('speedSelect').value, 10);
+    targetCount = parseInt(document.getElementById('countSelect').value, 10);
+    count = 0;
+    startTimeMs = Date.now();
+    updateCounterDisplay();
+    document.getElementById('timer-display').textContent = '00:00';
+    updateTrainingButtons(true);
+    requestWakeLock();
+
+    elapsedTimerId = setInterval(() => {
+      document.getElementById('timer-display').textContent = formatSec((Date.now() - startTimeMs) / 1000);
+    }, 500);
+
+    highlightRandom();
+    intervalId = setInterval(highlightRandom, speed);
+  }
+
+  function startTraining() {
+    if (intervalId || countdownTimerId || finishTimeoutId) return;
+    const useCountdown = document.getElementById('countdownToggle').checked;
+    if (!useCountdown) {
+      beginLoop();
+      return;
+    }
+
+    let sec = 3;
+    const overlay = document.getElementById('countdownOverlay');
+    overlay.textContent = sec;
+    overlay.classList.add('active');
+    updateTrainingButtons(true);
+    requestWakeLock();
+    speakText(String(sec), 1.3);
+
+    countdownTimerId = setInterval(() => {
+      sec--;
+      if (sec > 0) {
+        overlay.textContent = sec;
+        speakText(String(sec), 1.3);
+      } else {
+        clearInterval(countdownTimerId);
+        countdownTimerId = null;
+        overlay.classList.remove('active');
+        beginLoop();
+      }
+    }, 1000);
+  }
+
+  function stopTraining() {
+    if (!intervalId && !countdownTimerId && !finishTimeoutId) return;
+    const wasCountingDown = Boolean(countdownTimerId && !intervalId && count === 0);
+    const playedNow = count;
+    stopAllTimers();
+    if (!wasCountingDown && playedNow > 0) {
+      openResultModal();
+    }
+  }
+
+  // ====== 結果保存モーダル ======
+  function syncPresetHighlight(val) {
+    document.querySelectorAll('#scorePresets .preset-btn').forEach(btn => {
+      btn.classList.toggle('selected', String(val) === btn.dataset.val);
+    });
+  }
+
+  function openResultModal() {
+    const speedSel = document.getElementById('speedSelect');
+    const speedMs = parseInt(speedSel.value, 10);
+    const speedLabel = speedSel.options[speedSel.selectedIndex].text;
+    const targetStr = document.getElementById('countSelect').value;
+    const elapsedSec = startTimeMs ? Math.max(1, Math.round((Date.now() - startTimeMs) / 1000)) : 0;
+
+    pendingSession = {
+      playedCount: count,
+      targetStr,
+      intervalMs: speedMs,
+      intervalSec: (speedMs / 1000).toFixed(2),
+      speedLabel,
+      elapsedSec,
+      finishedAt: new Date()
+    };
+
+    const targetLabel = targetStr === '0' ? '無限' : `${targetStr}回`;
+    document.getElementById('modalSummary').innerHTML = `
+      <div>実施回数: <strong>${count}回</strong></div>
+      <div>目標: <strong>${escapeHtml(targetLabel)}</strong></div>
+      <div>テンポ: <strong>${escapeHtml(pendingSession.intervalSec)}秒</strong></div>
+      <div>時間: <strong>${formatSec(elapsedSec)}</strong></div>
+    `;
+
+    const isInf = targetStr === '0';
+    document.getElementById('infiniteNotice').style.display = isInf ? 'block' : 'none';
+    document.getElementById('saveWithoutScoreBtn').style.display = isInf ? 'block' : 'none';
+
+    const autoSyncPref = document.getElementById('autoSyncToggle').checked;
+    document.getElementById('modalSyncToggle').checked = autoSyncPref;
+
+    const history = getHistory();
+    const prevScore = history.find(h => h.score !== null && h.score !== undefined && h.score !== '')?.score;
+    const defaultScore = prevScore !== undefined ? Math.min(100, Math.max(0, Number(prevScore))) : 80;
+    document.getElementById('scoreRange').value = defaultScore;
+    document.getElementById('scoreInput').value = defaultScore;
+    syncPresetHighlight(defaultScore);
+
+    document.getElementById('resultModal').classList.add('active');
+  }
+
+  function closeResultModal(cancelled = false) {
+    document.getElementById('resultModal').classList.remove('active');
+    if (cancelled) pendingSession = null;
+  }
+
+  function confirmSaveResult(withoutScore = false) {
+    if (!pendingSession) return;
+    let score = null;
+    if (!withoutScore) {
+      const raw = document.getElementById('scoreInput').value.trim();
+      const num = Number(raw);
+      if (raw === '' || Number.isNaN(num) || num < 0 || num > 100) {
+        showToast('達成率は 0〜100 の数字で入力してください');
+        return;
+      }
+      score = Math.round(num);
+    }
+
+    const d = pendingSession.finishedAt;
+    const isoDate = getLocalDateStr(d);
+    const timeStr = getLocalTimeStr(d);
+    const syncId = `fw_${d.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
+    const doSync = document.getElementById('modalSyncToggle').checked;
+    localStorage.setItem(FW_AUTO_SYNC_KEY, doSync ? '1' : '0');
+    document.getElementById('autoSyncToggle').checked = doSync;
+
+    const history = getHistory();
+    history.unshift({
+      syncId: doSync ? syncId : null,
+      date: formatDisplayDate(d),
+      isoDate,
+      timeStr,
+      score,
+      playedCount: pendingSession.playedCount,
+      targetStr: pendingSession.targetStr,
+      intervalMs: pendingSession.intervalMs,
+      speedLabel: pendingSession.speedLabel,
+      elapsedSec: pendingSession.elapsedSec,
+      createdAt: d.toISOString()
+    });
+    saveHistoryArray(history);
+
+    if (doSync) {
+      const entry = {
+        id: syncId,
+        date: isoDate,
+        time: timeStr,
+        player: currentUser,
+        achievement: score,
+        playedCount: pendingSession.playedCount,
+        targetCount: pendingSession.targetStr,
+        intervalMs: pendingSession.intervalMs,
+        intervalSec: pendingSession.intervalSec,
+        speedLabel: pendingSession.speedLabel,
+        elapsedSec: pendingSession.elapsedSec,
+        imported: false,
+        createdAt: d.toISOString()
+      };
+      pushSyncEntry(entry);
+    }
+
+    closeResultModal(false);
+    pendingSession = null;
+    loadDashboard();
+    showScreen('dashboard-screen');
+    showToast(doSync ? '保存してバド記録へ連携しました ✓' : '履歴を保存しました ✓');
+  }
+
+  // ====== イベント結線・初期化 ======
+  document.getElementById('scoreRange').addEventListener('input', (e) => {
+    document.getElementById('scoreInput').value = e.target.value;
+    syncPresetHighlight(e.target.value);
+  });
+  document.getElementById('scoreInput').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if (!Number.isNaN(v) && v >= 0 && v <= 100) {
+      document.getElementById('scoreRange').value = v;
+      syncPresetHighlight(Math.round(v));
+    }
+  });
+  document.querySelectorAll('#scorePresets .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.val;
+      document.getElementById('scoreRange').value = val;
+      document.getElementById('scoreInput').value = val;
+      syncPresetHighlight(val);
+    });
+  });
+
+  document.getElementById('username-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') login();
+  });
+
+  document.getElementById('countdownToggle').addEventListener('change', (e) => {
+    localStorage.setItem(FW_COUNTDOWN_KEY, e.target.checked ? '1' : '0');
+  });
+  document.getElementById('autoSyncToggle').addEventListener('change', (e) => {
+    localStorage.setItem(FW_AUTO_SYNC_KEY, e.target.checked ? '1' : '0');
+  });
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === FW_SYNC_KEY && currentUser) {
+      loadDashboard();
+    }
+  });
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== PRODUCTION_ORIGIN && e.origin !== window.location.origin) return;
+    if (e.data?.type === 'SYNC_UPDATED' && currentUser) {
+      loadDashboard();
+    } else if (e.data?.type === 'REQUEST_PLAYERS') {
+      window.parent.postMessage({ type: 'PLAYERS_LIST', players: listSavedPlayers() }, getTargetOrigin());
+    }
+  });
+
+  // 初期設定復元
+  (function init() {
+    if (isEmbedded) {
+      document.getElementById('backToBadmintonLogin').textContent = '← 入力タブに戻る';
+      document.getElementById('backToBadmintonDash').textContent = '← 入力タブに戻る';
+    }
+    voiceEnabled = localStorage.getItem(FW_VOICE_KEY) !== '0';
+    updateVoiceButton();
+
+    const savedCountdown = localStorage.getItem(FW_COUNTDOWN_KEY);
+    if (savedCountdown === '1') document.getElementById('countdownToggle').checked = true;
+
+    const savedSync = localStorage.getItem(FW_AUTO_SYNC_KEY);
+    if (savedSync === '0') document.getElementById('autoSyncToggle').checked = false;
+
+    renderSavedPlayers();
+    const lastUser = localStorage.getItem(FW_LAST_USER_KEY);
+    if (lastUser) {
+      document.getElementById('username-input').value = lastUser;
+      login(lastUser);
+    }
+  })();
+</script>
+
+</body>
+</html>
